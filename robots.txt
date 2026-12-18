@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://baraa222.gt.tc/sitemap.xml
+Sitemap: https://bra676625-afk.github.io/vip-app/sitemap.xml
