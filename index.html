@@ -1637,7 +1637,7 @@
        استبدل القيمتين بالأسفل من Supabase: Project Settings -> API
        ========================================================================= */
     const SUPABASE_URL = "https://fxeiqifewsrxveszwldq.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_QHvu9Q3rKZ-LP77ciU95uA_LN1uBbao";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4ZWlxaWZld3NyeHZlc3p3bGRxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNDgzNjAsImV4cCI6MjExMzYyNDM2MH0.pa9W8BiskLIj7nVLV7MUVjK7Jdr08bl38xaSJbqesV4";
 
     if (window['pdfjsLib']) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
@@ -3290,7 +3290,7 @@
           return;
         } catch (err) {
           console.error(err);
-          showNotice('تعذر الاتصال بـ Supabase — تأكد من إعدادات المشروع والجداول', '⚠️');
+          showNotice('خطأ Supabase: ' + (err?.message || 'تأكد من إعدادات المشروع والجداول'), '⚠️');
           return;
         }
       }
@@ -3385,7 +3385,7 @@
         showNotice('تم إنشاء الحساب السحابي بنجاح — يمكنك الدخول من أي جهاز الآن', '🎉');
       } catch (err) {
         console.error(err);
-        showNotice('خطأ في الاتصال بـ Supabase — تأكد من تنفيذ كود SQL للجداول', '⚠️');
+        showNotice('خطأ Supabase: ' + (err?.message || 'تأكد من تنفيذ كود SQL للجداول'), '⚠️');
       }
     }
 
