@@ -558,6 +558,7 @@
       }
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="theme-default antialiased pb-28">
   <div id="roundedSelectionLayer" aria-hidden="true"></div>
@@ -570,6 +571,14 @@
         <button type="button" onclick="openOwnerSupportModal()" title="Support & Maintenance · التواصل مع المالك والصيانة" aria-label="Contact Owner & Maintenance" class="vi-gold-logo cursor-pointer hover:scale-105 active:scale-95 transition-transform w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl tracking-wide select-none">Vi</button>
         <h2 class="text-lg font-black text-amber-200" data-i18n="appName">Vi Notepad</h2>
         <p class="text-xs text-slate-300" data-i18n="gateSubtitle">Sign in or create an account first to open the app</p>
+      </div>
+
+      <!-- تنبيه وضع الصيانة على شاشة الدخول -->
+      <div id="gateMaintenanceBanner" class="hidden rounded-2xl bg-rose-950/70 border border-rose-400/50 p-3.5 text-center space-y-1 text-xs" dir="rtl">
+        <div class="font-black text-rose-300 flex items-center justify-center gap-1.5">
+          <span>🛠️</span><span>الموقع في وضع الصيانة حالياً</span>
+        </div>
+        <p id="gateMaintenanceMsg" class="text-[11px] text-rose-100 leading-relaxed">تم إيقاف جميع الحسابات مؤقتاً حتى ينهي المالك الصيانة (الدخول متاح للمالك فقط).</p>
       </div>
 
       <div class="grid grid-cols-2 gap-2 text-xs">
@@ -687,6 +696,26 @@
 
   <!-- Main App Shell -->
   <div id="appShell" class="hidden">
+    <!-- شريط العودة السريعة لحساب المالك عند الدخول لحساب مستخدم -->
+    <div id="ownerReturnBanner" class="hidden sticky top-0 z-[60] bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 text-white px-4 py-2 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 shadow-lg" dir="rtl">
+      <div class="flex items-center gap-2">
+        <span>👑</span>
+        <span id="ownerReturnBannerText">أنت تتصفح الآن بحساب مستخدم آخر</span>
+      </div>
+      <button type="button" onclick="returnToOwnerAccount()" class="px-3.5 py-1 rounded-full bg-black/35 hover:bg-black/55 text-white font-black border border-white/25">
+        ↩️ العودة لحساب المالك
+      </button>
+    </div>
+    <!-- شريط تذكير للمالك فقط عند تفعيل وضع الصيانة -->
+    <div id="ownerMaintenanceActiveBar" class="hidden sticky top-0 z-[59] bg-gradient-to-r from-rose-700 via-red-600 to-amber-600 text-white px-4 py-2 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 shadow-lg" dir="rtl">
+      <div class="flex items-center gap-2">
+        <span class="animate-pulse">🛠️</span>
+        <span>وضع الصيانة مفعّل الآن — جميع حسابات المستخدمين متوقفة حتى تقوم بإطفائه</span>
+      </div>
+      <button type="button" onclick="toggleMaintenanceMode()" class="px-3.5 py-1 rounded-full bg-black/40 hover:bg-black/60 text-white font-black border border-white/30">
+        ✅ إطفاء وضع الصيانة الآن
+      </button>
+    </div>
     <input id="hiddenFileInput" type="file" accept=".pdf,.doc,.docx,.txt,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
       onchange="openComputerFile(event)" class="hidden" />
 
@@ -1100,6 +1129,12 @@
             <span id="bioArchivesCountBadge" class="px-2.5 py-0.5 rounded-full bg-black/30 text-emerald-100 text-[11px] font-black">0</span>
           </button>
 
+          <!-- زر المالك (يظهر فقط عند الدخول بحساب bra676625@gmail.com) -->
+          <button type="button" id="ownerMenuBtn" onclick="openOwnerDashboardModal()" class="hidden glow-edge w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-600 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white text-xs font-black flex items-center justify-between shadow-lg shadow-amber-500/25">
+            <span class="flex items-center gap-2"><span class="text-base">👑</span><span>المالك</span></span>
+            <span id="ownerOnlineMiniBadge" class="px-2.5 py-0.5 rounded-full bg-black/35 text-amber-100 text-[11px] font-black">0 متصل</span>
+          </button>
+
           <div class="rounded-2xl bg-slate-950/75 border border-white/10 overflow-hidden">
             <div class="px-3.5 py-2.5 flex items-center justify-between text-xs font-extrabold text-emerald-300">
               <span class="flex items-center gap-2"><span>🎮</span><span data-i18n="bioGames">Games & Tools</span></span>
@@ -1434,6 +1469,160 @@
     </div>
   </div>
 
+  <!-- Owner Dashboard Modal -->
+  <div id="ownerDashboardModal" onclick="closeOwnerDashboardModal()" class="hidden fixed inset-0 z-[90] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div onclick="event.stopPropagation()" dir="rtl" class="glass-pro w-full max-w-5xl h-[88vh] rounded-3xl border border-amber-400/40 overflow-hidden flex flex-col">
+      <!-- Header -->
+      <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between bg-slate-950/75 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-xl">👑</span>
+          <div>
+            <h3 class="text-sm sm:text-base font-black text-amber-300">لوحة تحكم المالك — Vi Notepad</h3>
+            <p class="text-[11px] text-slate-400">إحصائيات حية · الحسابات المسجلة · المتواجدون الآن · التحكم الكامل</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeOwnerDashboardModal()" class="glow-edge px-3.5 py-1.5 rounded-full bg-slate-800 hover:bg-rose-600 text-xs font-bold text-white">✕ إغلاق</button>
+      </div>
+
+      <!-- Body: Sidebar (Right in RTL) + Main Content (Left in RTL) -->
+      <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+        <!-- القائمة الجانبية (يمين كما في التصميم) -->
+        <aside class="w-full md:w-56 border-b md:border-b-0 md:border-l border-white/10 bg-slate-950/60 p-3 flex md:flex-col gap-2 overflow-x-auto shrink-0 text-xs">
+          <button type="button" onclick="switchOwnerTab('overview')" id="ownerTabOverview" class="glow-edge px-3.5 py-2.5 rounded-2xl bg-amber-600 text-white font-extrabold text-right whitespace-nowrap">📊 الإحصائيات والنشاط</button>
+          <button type="button" onclick="switchOwnerTab('accounts')" id="ownerTabAccounts" class="glow-edge px-3.5 py-2.5 rounded-2xl bg-slate-900 text-slate-200 font-bold text-right whitespace-nowrap">👥 الحسابات والتحكم</button>
+          <button type="button" onclick="switchOwnerTab('online')" id="ownerTabOnline" class="glow-edge px-3.5 py-2.5 rounded-2xl bg-slate-900 text-slate-200 font-bold text-right whitespace-nowrap">🟢 المتواجدون الآن</button>
+          <button type="button" onclick="switchOwnerTab('controls')" id="ownerTabControls" class="glow-edge px-3.5 py-2.5 rounded-2xl bg-slate-900 text-slate-200 font-bold text-right whitespace-nowrap">⚙️ تحكم عام وإشعارات</button>
+        </aside>
+
+        <!-- المحتوى الرئيسي (يسار) -->
+        <div class="flex-1 p-4 sm:p-5 overflow-y-auto space-y-4">
+          <!-- 1. الإحصائيات والرسم البياني -->
+          <div id="ownerPanelOverview" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+              <div class="rounded-2xl bg-slate-950/80 border border-emerald-400/30 p-4">
+                <div class="text-[11px] text-slate-400 font-bold">🟢 داخل الموقع حالياً</div>
+                <div id="statOnlineNow" class="text-3xl font-black text-emerald-400 mt-1">0</div>
+              </div>
+              <div class="rounded-2xl bg-slate-950/80 border border-cyan-400/30 p-4">
+                <div class="text-[11px] text-slate-400 font-bold">👥 إجمالي الحسابات المسجلة</div>
+                <div id="statTotalUsers" class="text-3xl font-black text-cyan-300 mt-1">0</div>
+              </div>
+              <div class="rounded-2xl bg-slate-950/80 border border-rose-400/30 p-4">
+                <div class="text-[11px] text-slate-400 font-bold">🚫 الحسابات المحظورة</div>
+                <div id="statBannedUsers" class="text-3xl font-black text-rose-400 mt-1">0</div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-slate-950/85 border border-white/10 p-4 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-extrabold text-amber-200">📈 مخطط نشاط الدخول والتسجيل</div>
+                <span class="text-[10px] text-slate-400">تحديث مباشر</span>
+              </div>
+              <canvas id="ownerActivityChart" width="680" height="220" class="w-full h-52 rounded-xl bg-slate-900/70"></canvas>
+            </div>
+
+            <div class="rounded-2xl bg-slate-950/85 border border-white/10 p-4 space-y-2">
+              <div class="text-xs font-extrabold text-cyan-200">🕒 آخر عمليات تسجيل الدخول</div>
+              <div id="ownerRecentLoginsList" class="space-y-1.5 text-xs"></div>
+            </div>
+          </div>
+
+          <!-- 2. الحسابات والتحكم -->
+          <div id="ownerPanelAccounts" class="hidden space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="ownerUserSearch" type="text" oninput="renderOwnerAccountsList()" placeholder="🔍 ابحث بالاسم أو البريد الإلكتروني..."
+                class="glow-edge flex-1 min-w-[200px] bg-slate-950/90 rounded-full px-4 py-2 text-xs text-white placeholder-slate-500" />
+              <span id="ownerAccountsFilterCount" class="px-3 py-1.5 rounded-full bg-slate-900 border border-white/10 text-[11px] text-amber-200 font-bold">0 حساب</span>
+            </div>
+            <div id="ownerAccountsList" class="space-y-2.5 text-xs"></div>
+          </div>
+
+          <!-- 3. المتواجدون حالياً -->
+          <div id="ownerPanelOnline" class="hidden space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-emerald-300 font-extrabold">المستخدمون النشطون داخل الموقع الآن:</span>
+              <span id="ownerOnlineTabCount" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-black">0</span>
+            </div>
+            <div id="ownerOnlineList" class="space-y-2"></div>
+          </div>
+
+          <!-- 4. تحكم عام وإشعارات -->
+          <div id="ownerPanelControls" class="hidden space-y-4 text-xs">
+            <div class="rounded-2xl bg-slate-950/80 border border-violet-400/30 p-4 space-y-2.5">
+              <div class="font-extrabold text-violet-300">📢 إرسال رسالة / إشعار فوري لكل المتصلين الآن</div>
+              <div class="flex gap-2">
+                <input id="ownerBroadcastInput" type="text" placeholder="اكتب رسالتك هنا (مثلاً: تم إضافة ميزة جديدة)..."
+                  class="glow-edge flex-1 bg-slate-900 rounded-full px-4 py-2 text-white placeholder-slate-500" />
+                <button type="button" onclick="sendOwnerBroadcast()" class="glow-edge px-5 py-2 rounded-full bg-violet-600 hover:bg-violet-500 text-white font-extrabold shrink-0">إرسال</button>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-slate-950/80 border border-rose-400/40 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="font-extrabold text-rose-300 flex items-center gap-1.5">
+                    <span>🛠️</span><span>وضع الصيانة الشامل (إيقاف كل الحسابات فوراً)</span>
+                  </div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">عند التفعيل: تتوقف جميع الحسابات (المتصلة والجديدة) فوراً بشاشة صيانة حتى تقوم بإطفائه، ويبقى حساب المالك يعمل فقط.</div>
+                </div>
+                <button type="button" id="ownerMaintenanceToggleBtn" onclick="toggleMaintenanceMode()"
+                  class="glow-edge px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold shrink-0">معطّل (الموقع مفتوح)</button>
+              </div>
+              <div class="flex flex-wrap gap-2 pt-2 border-t border-white/10">
+                <input id="ownerMaintenanceMsgInput" type="text" placeholder="رسالة الصيانة للمستخدمين (اختياري، مثلاً: نعمل على تحديث جديد وسنعود قريباً)..."
+                  class="glow-edge flex-1 min-w-[200px] bg-slate-900 rounded-full px-4 py-2 text-white placeholder-slate-500" />
+                <button type="button" onclick="saveMaintenanceMessage()" class="glow-edge px-4 py-2 rounded-full bg-amber-600 hover:bg-amber-500 text-white font-extrabold shrink-0">💾 حفظ الرسالة</button>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-slate-950/80 border border-amber-400/30 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="font-extrabold text-amber-300">🔒 قفل إنشاء الحسابات الجديدة</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">إيقاف التسجيل الجديد مع بقاء الحسابات الحالية تعمل</div>
+              </div>
+              <button type="button" id="ownerSignupLockToggleBtn" onclick="toggleSignupLockMode()"
+                class="glow-edge px-4 py-2 rounded-full bg-emerald-600 text-white font-extrabold">التسجيل مفتوح</button>
+            </div>
+
+            <div class="rounded-2xl bg-slate-950/80 border border-cyan-400/30 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="font-extrabold text-cyan-300">⏏️ تسجيل خروج إجباري للجميع</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">إخراج جميع المتصلين حالياً باستثناء حساب المالك</div>
+              </div>
+              <button type="button" onclick="forceLogoutAllUsers()"
+                class="glow-edge px-4 py-2 rounded-full bg-rose-700 hover:bg-rose-600 text-white font-extrabold">طرد الكل الآن</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Maintenance Lock Overlay (Stops all non-owner accounts immediately) -->
+  <div id="maintenanceLockOverlay" class="hidden fixed inset-0 z-[98] bg-slate-950/98 backdrop-blur-2xl flex items-center justify-center p-4" dir="rtl">
+    <div class="glass-pro w-full max-w-md rounded-3xl p-7 text-center space-y-5 border border-rose-400/45 shadow-2xl">
+      <div class="flex items-center justify-center gap-3">
+        <div class="vi-gold-logo w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl select-none">Vi</div>
+        <div class="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-3xl animate-pulse">🛠️</div>
+      </div>
+      <div class="space-y-2">
+        <h2 class="text-xl font-black text-rose-300">الموقع في وضع الصيانة حالياً</h2>
+        <p id="maintenanceOverlayMsg" class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+          تم إيقاف جميع الحسابات مؤقتاً لإجراء أعمال الصيانة والتحديث. سيتم فتح حسابك تلقائياً فور انتهاء المالك من الصيانة.
+        </p>
+      </div>
+      <div class="rounded-2xl bg-slate-900/80 border border-amber-400/25 px-4 py-3 text-[11px] text-amber-200 font-bold flex items-center justify-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span>
+        <span>بانتظار إعادة تشغيل الموقع من قِبل المالك...</span>
+      </div>
+      <div class="pt-1 flex items-center justify-center gap-2 text-xs">
+        <button type="button" onclick="logoutCurrentUser()" class="glow-edge px-4 py-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold">
+          🔒 تسجيل الخروج
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Top Toast Notice -->
   <div id="customNoticeModal" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[100] pointer-events-none">
     <div class="glass-pro px-5 py-3 rounded-full border border-violet-400/40 shadow-2xl flex items-center gap-3 text-xs">
@@ -1443,6 +1632,13 @@
   </div>
 
   <script>
+    /* =========================================================================
+       ⚙️ إعدادات Supabase السحابية (تعمل على GitHub Pages بين كل الأجهزة)
+       استبدل القيمتين بالأسفل من Supabase: Project Settings -> API
+       ========================================================================= */
+    const SUPABASE_URL = "https://fxeiqifewsrxveszwldq.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_QHvu9Q3rKZ-LP77ciU95uA_LN1uBbao";
+
     if (window['pdfjsLib']) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
     }
@@ -2718,6 +2914,15 @@
         users[idx] = { ...users[idx], ...patch };
         saveUsersStore(users);
       }
+      if (isSupabaseReady() && currentUser.email) {
+        const dbPatch = {};
+        if ('name' in patch) dbPatch.name = patch.name;
+        if ('avatar' in patch) dbPatch.avatar = patch.avatar;
+        if ('pinCode' in patch) dbPatch.pin_code = patch.pinCode;
+        if (Object.keys(dbPatch).length > 0) {
+          sbClient.from('vi_users').update(dbPatch).eq('email', currentUser.email.toLowerCase()).then(() => {}).catch(() => {});
+        }
+      }
       renderAvatarUI();
     }
 
@@ -2783,30 +2988,317 @@
       showNotice(`Code sent from ${SENDER_EMAIL}`, '📨');
     }
 
-    function submitGateLogin(e) {
+    /* ==================== SUPABASE CLOUD AUTH, SYNC & OWNER DASHBOARD ==================== */
+    const OWNER_EMAILS = ['bra676625@gmail.com', 'baraa676625@gmail.com'];
+    const OWNER_RETURN_KEY = 'vi_owner_impersonate_v1';
+    const LOCAL_MAINT_KEY = 'vi_maintenance_state_v1';
+    const DEFAULT_MAINT_MSG = 'تم إيقاف جميع الحسابات مؤقتاً لإجراء أعمال الصيانة والتحديث. سيتم فتح حسابك تلقائياً فور انتهاء المالك من الصيانة.';
+
+    let sbClient = null;
+    let supabaseConfigured = false;
+    let allCloudUsers = {};
+    let onlineCloudUsers = {};
+    let isMaintenanceMode = false;
+    let maintenanceMessage = DEFAULT_MAINT_MSG;
+    let isSignupLocked = false;
+    let heartbeatTimer = null;
+    let lastBroadcastTs = 0;
+
+    function isOwnerEmail(email) {
+      return OWNER_EMAILS.includes(String(email || '').trim().toLowerCase());
+    }
+
+    function isCurrentUserOwner() {
+      return Boolean(currentUser && currentUser.email && isOwnerEmail(currentUser.email));
+    }
+
+    function initFirebaseCloud() {
+      try {
+        if (!window.supabase || !window.supabase.createClient) return false;
+        if (!SUPABASE_URL || SUPABASE_URL.includes('PUT_YOUR_') || !SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.includes('PUT_YOUR_')) {
+          supabaseConfigured = false;
+          return false;
+        }
+        if (!sbClient) {
+          sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        }
+        supabaseConfigured = true;
+        return true;
+      } catch (err) {
+        console.warn('Supabase init error:', err);
+        supabaseConfigured = false;
+        return false;
+      }
+    }
+
+    function isSupabaseReady() {
+      if (!supabaseConfigured || !sbClient) initFirebaseCloud();
+      return Boolean(supabaseConfigured && sbClient);
+    }
+
+    function emailToKey(email) {
+      return String(email || '').trim().toLowerCase();
+    }
+
+    function formatArabicDateTime(ts) {
+      if (!ts) return '—';
+      try {
+        return new Date(ts).toLocaleString('ar-EG', {
+          year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+      } catch {
+        return new Date(ts).toLocaleString();
+      }
+    }
+
+    function loadLocalMaintenanceFallback() {
+      try {
+        const raw = localStorage.getItem(LOCAL_MAINT_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.enabled === 'boolean') isMaintenanceMode = parsed.enabled;
+        if (parsed.message) maintenanceMessage = parsed.message;
+      } catch {}
+    }
+
+    function saveLocalMaintenanceFallback(enabled, message) {
+      try {
+        localStorage.setItem(LOCAL_MAINT_KEY, JSON.stringify({ enabled: Boolean(enabled), message: message || DEFAULT_MAINT_MSG, ts: Date.now() }));
+      } catch {}
+    }
+
+    function applyMaintenanceUI() {
+      const msgText = (maintenanceMessage || '').trim() || DEFAULT_MAINT_MSG;
+      const isOwner = isCurrentUserOwner();
+
+      const lockOverlay = document.getElementById('maintenanceLockOverlay');
+      const overlayMsgEl = document.getElementById('maintenanceOverlayMsg');
+      if (overlayMsgEl) overlayMsgEl.textContent = msgText;
+      if (lockOverlay) {
+        const shouldLockActiveUser = Boolean(isMaintenanceMode && currentUser && currentUser.email && !isOwner);
+        lockOverlay.classList.toggle('hidden', !shouldLockActiveUser);
+      }
+
+      const gateBanner = document.getElementById('gateMaintenanceBanner');
+      const gateMsgEl = document.getElementById('gateMaintenanceMsg');
+      if (gateMsgEl) gateMsgEl.textContent = msgText + ' (الدخول متاح للمالك فقط).';
+      if (gateBanner) {
+        gateBanner.classList.toggle('hidden', !isMaintenanceMode);
+      }
+
+      const ownerBar = document.getElementById('ownerMaintenanceActiveBar');
+      if (ownerBar) {
+        ownerBar.classList.toggle('hidden', !(isMaintenanceMode && isOwner));
+      }
+
+      const btn = document.getElementById('ownerMaintenanceToggleBtn');
+      if (btn) {
+        btn.textContent = isMaintenanceMode ? '🛠️ مفعّل (كل الحسابات متوقفة) — اضغط للإطفاء' : 'معطّل (الموقع مفتوح)';
+        btn.className = isMaintenanceMode
+          ? 'glow-edge px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-extrabold shrink-0'
+          : 'glow-edge px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold shrink-0';
+      }
+      const msgInp = document.getElementById('ownerMaintenanceMsgInput');
+      if (msgInp && document.activeElement !== msgInp) {
+        msgInp.value = maintenanceMessage === DEFAULT_MAINT_MSG ? '' : maintenanceMessage;
+      }
+
+      const lockBtn = document.getElementById('ownerSignupLockToggleBtn');
+      if (lockBtn) {
+        lockBtn.textContent = isSignupLocked ? 'التسجيل مغلق' : 'التسجيل مفتوح';
+        lockBtn.className = isSignupLocked
+          ? 'glow-edge px-4 py-2 rounded-full bg-rose-600 text-white font-extrabold'
+          : 'glow-edge px-4 py-2 rounded-full bg-emerald-600 text-white font-extrabold';
+      }
+    }
+
+    async function fetchGlobalSettings() {
+      if (!isSupabaseReady()) return null;
+      const { data, error } = await sbClient.from('vi_settings').select('*').eq('id', 1).maybeSingle();
+      if (error || !data) return null;
+      isMaintenanceMode = Boolean(data.maintenance);
+      maintenanceMessage = (data.maintenance_message && String(data.maintenance_message).trim()) ? data.maintenance_message : DEFAULT_MAINT_MSG;
+      isSignupLocked = Boolean(data.signup_locked);
+      saveLocalMaintenanceFallback(isMaintenanceMode, maintenanceMessage);
+      applyMaintenanceUI();
+      return data;
+    }
+
+    async function pollSupabaseHeartbeat() {
+      if (!isSupabaseReady()) return;
+      try {
+        const isImpersonating = Boolean(localStorage.getItem(OWNER_RETURN_KEY));
+        const settings = await fetchGlobalSettings();
+
+        if (settings && settings.broadcast_text && Number(settings.broadcast_ts || 0) > lastBroadcastTs) {
+          if (Date.now() - Number(settings.broadcast_ts) < 25000) {
+            showNotice(`📢 من المالك: ${settings.broadcast_text}`, '👑');
+          }
+          lastBroadcastTs = Number(settings.broadcast_ts);
+        }
+
+        if (currentUser && currentUser.email) {
+          const email = emailToKey(currentUser.email);
+          const device = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? '📱 هاتف' : '💻 كمبيوتر';
+
+          // تحديث تواجد المستخدم الآن
+          await sbClient.from('vi_online').upsert({
+            email,
+            name: currentUser.name || email.split('@')[0],
+            device,
+            last_seen: Date.now()
+          }, { onConflict: 'email' });
+
+          // التحقق من الحظر أو الطرد الفوري لغير المالك
+          if (!isCurrentUserOwner() && !isImpersonating) {
+            if (settings && Number(settings.force_logout_all_at || 0) && Date.now() - Number(settings.force_logout_all_at) < 12000) {
+              showNotice('تم تسجيل خروج جميع المستخدمين بواسطة المالك', '⏏️');
+              logoutCurrentUser(true);
+              return;
+            }
+            const { data: me } = await sbClient.from('vi_users').select('banned, force_logout_at').eq('email', email).maybeSingle();
+            if (me) {
+              if (me.banned) {
+                showNotice('تم حظر حسابك من قبل المالك', '🚫');
+                logoutCurrentUser(true);
+                return;
+              }
+              if (me.force_logout_at && Date.now() - Number(me.force_logout_at) < 12000) {
+                showNotice('تم تسجيل خروجك من قبل المالك', '⏏️');
+                logoutCurrentUser(true);
+                return;
+              }
+            }
+          }
+
+          // تحديث بيانات لوحة المالك
+          if (isCurrentUserOwner()) {
+            const [{ data: usersRows }, { data: onlineRows }] = await Promise.all([
+              sbClient.from('vi_users').select('*'),
+              sbClient.from('vi_online').select('*')
+            ]);
+            const uMap = {};
+            (usersRows || []).forEach(r => {
+              uMap[r.email] = {
+                name: r.name,
+                email: r.email,
+                password: r.password,
+                avatar: r.avatar || '',
+                pinCode: r.pin_code || '',
+                banned: Boolean(r.banned),
+                createdAt: Number(r.created_at || 0),
+                lastLogin: Number(r.last_login || 0)
+              };
+            });
+            allCloudUsers = uMap;
+
+            const oMap = {};
+            const now = Date.now();
+            (onlineRows || []).forEach(r => {
+              if (now - Number(r.last_seen || 0) <= 30000) {
+                oMap[r.email] = {
+                  email: r.email,
+                  name: r.name,
+                  device: r.device || 'جهاز',
+                  joinedAt: Number(r.joined_at || r.last_seen || now)
+                };
+              }
+            });
+            onlineCloudUsers = oMap;
+            refreshOwnerDashboardUI();
+          }
+        }
+      } catch (err) {
+        console.warn('Supabase poll error:', err);
+      }
+    }
+
+    function startGlobalMaintenanceListener() {
+      loadLocalMaintenanceFallback();
+      applyMaintenanceUI();
+      pollSupabaseHeartbeat();
+      if (!heartbeatTimer) {
+        heartbeatTimer = setInterval(pollSupabaseHeartbeat, 4500);
+      }
+    }
+
+    async function syncCloudAppDataOnLogin() {
+      if (!isSupabaseReady() || !currentUser || !currentUser.email) return;
+      try {
+        const { data } = await sbClient.from('vi_user_data').select('data').eq('email', emailToKey(currentUser.email)).maybeSingle();
+        if (data && data.data && typeof data.data === 'object') {
+          localStorage.setItem(getUserStorageKey(), JSON.stringify(data.data));
+          loadAppData();
+        }
+      } catch {}
+    }
+
+    function pushAppDataToCloud() {
+      if (!isSupabaseReady() || !currentUser || !currentUser.email) return;
+      sbClient.from('vi_user_data').upsert({
+        email: emailToKey(currentUser.email),
+        data: appData,
+        updated_at: Date.now()
+      }, { onConflict: 'email' }).then(() => {}).catch(() => {});
+    }
+
+    async function submitGateLogin(e) {
       e.preventDefault();
       const email = document.getElementById('gateLoginEmail').value.trim().toLowerCase();
       const pass = document.getElementById('gateLoginPassword').value;
-      const users = getUsersStore();
-      const found = users.find(u => u.email === email && u.password === pass);
-      if (!found) {
-        showNotice('Invalid email or password', '⚠️');
-        return;
+
+      if (isSupabaseReady()) {
+        try {
+          const settings = await fetchGlobalSettings();
+          if (settings && settings.maintenance === true && !isOwnerEmail(email)) {
+            showNotice('الموقع في وضع الصيانة حالياً، جميع الحسابات متوقفة حتى يطفئه المالك', '🛠️');
+            return;
+          }
+
+          const { data: found, error } = await sbClient.from('vi_users').select('*').eq('email', email).maybeSingle();
+          if (error) throw error;
+
+          if (!found || found.password !== pass) {
+            showNotice('كلمة المرور أو البريد الإلكتروني غير صحيح', '⚠️');
+            return;
+          }
+          if (found.banned && !isOwnerEmail(email)) {
+            showNotice('تم حظر هذا الحساب من قبل المالك', '🚫');
+            return;
+          }
+
+          currentUser = { name: found.name, email: found.email, avatar: found.avatar || '' };
+          setSessionUser(currentUser);
+          localStorage.removeItem(OWNER_RETURN_KEY);
+          await sbClient.from('vi_users').update({ last_login: Date.now() }).eq('email', email);
+
+          applyGateVisibility();
+          loadAppData();
+          await syncCloudAppDataOnLogin();
+
+          if (/^\d{4}$/.test(found.pin_code || '') && !/^\d{4}$/.test(appData.pinCode || '')) {
+            appData.pinCode = found.pin_code;
+            persistAppDataSafely();
+            updatePinStatusBadge();
+          }
+
+          startPresenceTracking();
+          updateOwnerVisibility();
+          updateOwnerReturnBanner();
+          triggerPinLockScreen();
+          showNotice(`أهلاً بك ${currentUser.name || currentUser.email}`, '👋');
+          return;
+        } catch (err) {
+          console.error(err);
+          showNotice('تعذر الاتصال بـ Supabase — تأكد من إعدادات المشروع والجداول', '⚠️');
+          return;
+        }
       }
-      currentUser = { name: found.name, email: found.email, avatar: found.avatar || '' };
-      setSessionUser(currentUser);
-      applyGateVisibility();
-      loadAppData();
-      if (/^\d{4}$/.test(found.pinCode || '') && !/^\d{4}$/.test(appData.pinCode || '')) {
-        appData.pinCode = found.pinCode;
-        persistAppDataSafely();
-        updatePinStatusBadge();
-      }
-      triggerPinLockScreen();
-      showNotice(`Welcome ${currentUser.name || currentUser.email}`, '👋');
+
+      showNotice('أضف SUPABASE_URL و SUPABASE_ANON_KEY في أعلى السكربت لتفعيل الدخول', '⚠️');
     }
 
-    function submitGateSignup(e) {
+    async function submitGateSignup(e) {
       e.preventDefault();
       const name = document.getElementById('gateSignupName').value.trim();
       const email = document.getElementById('gateSignupEmail').value.trim().toLowerCase();
@@ -2817,48 +3309,84 @@
       let validPin = '';
       if (rawPin) {
         if (!/^\d{4}$/.test(rawPin)) {
-          showNotice('PIN must be 4 digits (0-9)', '⚠️');
+          showNotice('رمز PIN يجب أن يكون 4 أرقام', '⚠️');
           return;
         }
         validPin = rawPin;
       }
 
       if (!humanCaptchaVerified.signup) {
-        showNotice('Complete human check first', '🤖');
+        showNotice('أكمل التحقق البشري أولاً', '🤖');
         return;
       }
       if (!pendingSignupCode) {
-        showNotice('Click Send Code first', '📨');
+        showNotice('اضغط إرسال الرمز أولاً', '📨');
         return;
       }
       if (!enteredCode || enteredCode !== pendingSignupCode) {
-        showNotice('Invalid verification code', '⚠️');
+        showNotice('رمز التحقق غير صحيح', '⚠️');
         return;
       }
 
-      const users = getUsersStore();
-      if (users.some(u => u.email === email)) {
-        showNotice('Email already registered, please sign in', '⚠️');
-        switchGateTab('login');
+      if (!isSupabaseReady()) {
+        showNotice('أضف SUPABASE_URL و SUPABASE_ANON_KEY في أعلى السكربت أولاً', '⚠️');
         return;
       }
 
-      const newUser = { name: name || email.split('@')[0], email, password: pass, avatar: '', pinCode: validPin };
-      users.push(newUser);
-      saveUsersStore(users);
-      pendingSignupCode = '';
-      currentUser = { name: newUser.name, email: newUser.email, avatar: '' };
-      setSessionUser(currentUser);
-      applyGateVisibility();
-      loadAppData();
-      if (validPin) {
-        appData.pinCode = validPin;
-        persistAppDataSafely();
-        updatePinStatusBadge();
+      try {
+        const settings = await fetchGlobalSettings();
+        if (settings && settings.maintenance === true && !isOwnerEmail(email)) {
+          showNotice('الموقع في وضع الصيانة حالياً، لا يمكن إنشاء حساب حتى ينهي المالك الصيانة', '🛠️');
+          return;
+        }
+        if (settings && settings.signup_locked === true && !isOwnerEmail(email)) {
+          showNotice('إنشاء الحسابات الجديدة مغلق مؤقتاً من قبل المالك', '🔒');
+          return;
+        }
+
+        const { data: existing } = await sbClient.from('vi_users').select('email').eq('email', email).maybeSingle();
+        if (existing) {
+          showNotice('هذا البريد مسجل مسبقاً، قم بتسجيل الدخول', '⚠️');
+          switchGateTab('login');
+          return;
+        }
+
+        const now = Date.now();
+        const displayName = name || email.split('@')[0];
+        const { error: insErr } = await sbClient.from('vi_users').insert({
+          email,
+          name: displayName,
+          password: pass,
+          avatar: '',
+          pin_code: validPin,
+          banned: false,
+          created_at: now,
+          last_login: now
+        });
+        if (insErr) throw insErr;
+
+        pendingSignupCode = '';
+        currentUser = { name: displayName, email, avatar: '' };
+        setSessionUser(currentUser);
+        localStorage.removeItem(OWNER_RETURN_KEY);
+
+        applyGateVisibility();
+        loadAppData();
+        if (validPin) {
+          appData.pinCode = validPin;
+          persistAppDataSafely();
+          updatePinStatusBadge();
+        }
+        startPresenceTracking();
+        updateOwnerVisibility();
+        updateOwnerReturnBanner();
+        const pinInp = document.getElementById('gateSignupPin');
+        if (pinInp) pinInp.value = '';
+        showNotice('تم إنشاء الحساب السحابي بنجاح — يمكنك الدخول من أي جهاز الآن', '🎉');
+      } catch (err) {
+        console.error(err);
+        showNotice('خطأ في الاتصال بـ Supabase — تأكد من تنفيذ كود SQL للجداول', '⚠️');
       }
-      const pinInp = document.getElementById('gateSignupPin');
-      if (pinInp) pinInp.value = '';
-      showNotice('Account created', '🎉');
     }
 
     function openAuthModal() {
@@ -2871,19 +3399,30 @@
       document.getElementById('authModal').classList.add('hidden');
     }
 
-    function logoutCurrentUser() {
+    function stopPresenceTracking() {
+      if (isSupabaseReady() && currentUser && currentUser.email) {
+        sbClient.from('vi_online').delete().eq('email', emailToKey(currentUser.email)).then(() => {}).catch(() => {});
+      }
+    }
+
+    function logoutCurrentUser(silent = false) {
+      stopPresenceTracking();
+      localStorage.removeItem(OWNER_RETURN_KEY);
       currentUser = null;
       setSessionUser(null);
       closeAuthModal();
+      closeOwnerDashboardModal();
       applyGateVisibility();
+      updateOwnerVisibility();
+      updateOwnerReturnBanner();
       switchGateTab('login');
-      showNotice('Signed out', '🔒');
+      if (!silent) showNotice('تم تسجيل الخروج', '🔒');
     }
 
     function requestDeleteAccountCode() {
       if (!currentUser) return;
       if (!humanCaptchaVerified.delete) {
-        showNotice('Verify human check first', '🤖');
+        showNotice('أكمل التحقق البشري أولاً', '🤖');
         return;
       }
       pendingDeleteCode = generateSixDigitCode();
@@ -2893,19 +3432,26 @@
         notice.classList.remove('hidden');
         box.textContent = pendingDeleteCode;
       }
-      showNotice(`Delete code sent from ${SENDER_EMAIL}`, '🗑️');
+      showNotice(`تم إرسال رمز الحذف من ${SENDER_EMAIL}`, '🗑️');
     }
 
-    function confirmDeleteAccountPermanently() {
+    async function confirmDeleteAccountPermanently() {
       if (!currentUser) return;
       const entered = (document.getElementById('deleteConfirmCodeInput')?.value || '').trim();
       if (!pendingDeleteCode || entered !== pendingDeleteCode) {
-        showNotice('Invalid delete code', '⚠️');
+        showNotice('رمز الحذف غير صحيح', '⚠️');
         return;
       }
-      const targetEmail = currentUser.email;
-      const users = getUsersStore().filter(u => u.email !== targetEmail);
-      saveUsersStore(users);
+      const targetEmail = emailToKey(currentUser.email);
+      if (isSupabaseReady()) {
+        try {
+          await Promise.all([
+            sbClient.from('vi_users').delete().eq('email', targetEmail),
+            sbClient.from('vi_online').delete().eq('email', targetEmail),
+            sbClient.from('vi_user_data').delete().eq('email', targetEmail)
+          ]);
+        } catch {}
+      }
       localStorage.removeItem(`${STORAGE_KEY}_${targetEmail}`);
       pendingDeleteCode = '';
       humanCaptchaVerified.delete = false;
@@ -2913,8 +3459,376 @@
       setSessionUser(null);
       closeAuthModal();
       applyGateVisibility();
+      updateOwnerVisibility();
       switchGateTab('signup');
-      showNotice('Account deleted permanently', '🗑️');
+      showNotice('تم حذف الحساب نهائياً', '🗑️');
+    }
+
+    function startPresenceTracking() {
+      pollSupabaseHeartbeat();
+    }
+
+    function updateOwnerVisibility() {
+      const btn = document.getElementById('ownerMenuBtn');
+      if (!btn) return;
+      const isOwner = isCurrentUserOwner();
+      btn.classList.toggle('hidden', !isOwner);
+      if (isOwner) pollSupabaseHeartbeat();
+      applyMaintenanceUI();
+    }
+
+    function updateOwnerReturnBanner() {
+      const banner = document.getElementById('ownerReturnBanner');
+      const textEl = document.getElementById('ownerReturnBannerText');
+      if (!banner) return;
+      const savedOwner = localStorage.getItem(OWNER_RETURN_KEY);
+      if (savedOwner && currentUser && !isCurrentUserOwner()) {
+        banner.classList.remove('hidden');
+        if (textEl) textEl.textContent = `أنت تتصفح الآن بحساب: ${currentUser.email}`;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function returnToOwnerAccount() {
+      const raw = localStorage.getItem(OWNER_RETURN_KEY);
+      if (!raw) return;
+      try {
+        const ownerObj = JSON.parse(raw);
+        localStorage.removeItem(OWNER_RETURN_KEY);
+        currentUser = ownerObj;
+        setSessionUser(currentUser);
+        applyGateVisibility();
+        loadAppData();
+        syncCloudAppDataOnLogin();
+        startPresenceTracking();
+        updateOwnerVisibility();
+        updateOwnerReturnBanner();
+        showNotice('تمت العودة إلى حساب المالك', '👑');
+      } catch {}
+    }
+
+    function openOwnerDashboardModal() {
+      if (!isCurrentUserOwner()) return;
+      closeFingerprintSidebar();
+      if (!isSupabaseReady()) {
+        showNotice('ضع بيانات Supabase في أعلى السكربت لتفعيل المراقبة الحية', '⚠️');
+      }
+      document.getElementById('ownerDashboardModal').classList.remove('hidden');
+      pollSupabaseHeartbeat();
+      refreshOwnerDashboardUI();
+    }
+
+    function closeOwnerDashboardModal() {
+      const m = document.getElementById('ownerDashboardModal');
+      if (m) m.classList.add('hidden');
+    }
+
+    function switchOwnerTab(tab) {
+      ['overview', 'accounts', 'online', 'controls'].forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        const btn = document.getElementById('ownerTab' + cap);
+        const pnl = document.getElementById('ownerPanel' + cap);
+        const active = t === tab;
+        if (btn) {
+          btn.className = active
+            ? 'glow-edge px-3.5 py-2.5 rounded-2xl bg-amber-600 text-white font-extrabold text-right whitespace-nowrap'
+            : 'glow-edge px-3.5 py-2.5 rounded-2xl bg-slate-900 text-slate-200 font-bold text-right whitespace-nowrap';
+        }
+        if (pnl) pnl.classList.toggle('hidden', !active);
+      });
+      if (tab === 'overview') drawOwnerActivityChart();
+    }
+
+    function refreshOwnerDashboardUI() {
+      const usersArr = Object.values(allCloudUsers);
+      const onlineArr = Object.values(onlineCloudUsers);
+      const bannedCount = usersArr.filter(u => u.banned).length;
+
+      const mini = document.getElementById('ownerOnlineMiniBadge');
+      if (mini) mini.textContent = `${onlineArr.length} متصل`;
+
+      const elOnline = document.getElementById('statOnlineNow');
+      const elTotal = document.getElementById('statTotalUsers');
+      const elBanned = document.getElementById('statBannedUsers');
+      const elOnlineTab = document.getElementById('ownerOnlineTabCount');
+      if (elOnline) elOnline.textContent = String(onlineArr.length);
+      if (elTotal) elTotal.textContent = String(usersArr.length);
+      if (elBanned) elBanned.textContent = String(bannedCount);
+      if (elOnlineTab) elOnlineTab.textContent = String(onlineArr.length);
+
+      renderOwnerAccountsList();
+      renderOwnerOnlineList();
+      renderOwnerRecentLogins();
+      drawOwnerActivityChart();
+    }
+
+    function renderOwnerRecentLogins() {
+      const box = document.getElementById('ownerRecentLoginsList');
+      if (!box) return;
+      const sorted = Object.values(allCloudUsers)
+        .filter(u => u.lastLogin)
+        .sort((a, b) => (b.lastLogin || 0) - (a.lastLogin || 0))
+        .slice(0, 6);
+      if (sorted.length === 0) {
+        box.innerHTML = '<div class="text-slate-400">لا توجد عمليات دخول مسجلة بعد.</div>';
+        return;
+      }
+      box.innerHTML = sorted.map(u => `
+        <div class="flex items-center justify-between bg-slate-900/70 rounded-xl px-3 py-2 border border-white/5">
+          <span class="font-bold text-slate-100 truncate">${escapeHtml(u.name || u.email)} <span class="text-slate-400 font-normal" dir="ltr">(${escapeHtml(u.email)})</span></span>
+          <span class="text-[10px] text-amber-300 shrink-0">${escapeHtml(formatArabicDateTime(u.lastLogin))}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderOwnerAccountsList() {
+      const box = document.getElementById('ownerAccountsList');
+      const countBadge = document.getElementById('ownerAccountsFilterCount');
+      if (!box) return;
+      const q = (document.getElementById('ownerUserSearch')?.value || '').trim().toLowerCase();
+      const list = Object.entries(allCloudUsers).filter(([_, u]) =>
+        !q || (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q)
+      );
+
+      if (countBadge) countBadge.textContent = `${list.length} حساب`;
+      if (list.length === 0) {
+        box.innerHTML = '<div class="text-center text-slate-400 py-8">لا توجد حسابات مطابقة.</div>';
+        return;
+      }
+
+      box.innerHTML = list.map(([key, u]) => {
+        const isOnline = Boolean(onlineCloudUsers[key]);
+        const isOwnerAcc = isOwnerEmail(u.email);
+        const safeKey = key.replace(/'/g, "\\'");
+        return `
+          <div class="rounded-2xl bg-slate-950/85 border ${u.banned ? 'border-rose-500/45' : 'border-white/10'} p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="min-w-0">
+              <div class="font-extrabold text-white flex flex-wrap items-center gap-2">
+                <span>${isOnline ? '🟢' : '⚪'}</span>
+                <span>${escapeHtml(u.name || 'مستخدم')}</span>
+                ${isOwnerAcc ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-300 text-[10px]">👑 المالك</span>' : ''}
+                ${u.banned ? '<span class="px-2 py-0.5 rounded-full bg-rose-600/30 text-rose-300 text-[10px]">محظور</span>' : ''}
+              </div>
+              <div class="text-[11px] text-slate-300 mt-0.5" dir="ltr">${escapeHtml(u.email)}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">آخر دخول: ${escapeHtml(formatArabicDateTime(u.lastLogin))}</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${!isOwnerAcc ? `<button type="button" onclick="ownerLoginAsUser('${safeKey}')" class="glow-edge px-3 py-1.5 rounded-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold">🔑 دخول</button>` : ''}
+              <button type="button" onclick="ownerResetUserPassword('${safeKey}')" class="glow-edge px-3 py-1.5 rounded-full bg-violet-600 hover:bg-violet-500 text-white font-bold">🔐 كلمة السر</button>
+              ${!isOwnerAcc ? `<button type="button" onclick="ownerToggleBanUser('${safeKey}', ${!u.banned})" class="glow-edge px-3 py-1.5 rounded-full ${u.banned ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-amber-600 hover:bg-amber-500'} text-white font-bold">${u.banned ? '✓ فك حظر' : '🚫 حظر'}</button>` : ''}
+              ${!isOwnerAcc ? `<button type="button" onclick="ownerDeleteUser('${safeKey}')" class="glow-edge px-3 py-1.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold">🗑️ حذف</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderOwnerOnlineList() {
+      const box = document.getElementById('ownerOnlineList');
+      if (!box) return;
+      const entries = Object.entries(onlineCloudUsers);
+      if (entries.length === 0) {
+        box.innerHTML = '<div class="text-slate-400 py-8 text-center">لا يوجد أحد متصل حالياً.</div>';
+        return;
+      }
+      box.innerHTML = entries.map(([key, u]) => {
+        const isOwnerAcc = isOwnerEmail(u.email);
+        const safeKey = key.replace(/'/g, "\\'");
+        return `
+          <div class="rounded-2xl bg-emerald-950/30 border border-emerald-500/30 p-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-emerald-300">🟢 ${escapeHtml(u.name || 'مستخدم')} ${isOwnerAcc ? '(أنت)' : ''}</div>
+              <div class="text-[11px] text-slate-300" dir="ltr">${escapeHtml(u.email)}</div>
+              <div class="text-[10px] text-slate-400">متصل منذ: ${escapeHtml(formatArabicDateTime(u.joinedAt))}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-slate-900 text-slate-200 font-bold">${escapeHtml(u.device || 'جهاز')}</span>
+              ${!isOwnerAcc ? `<button type="button" onclick="ownerForceLogoutUser('${safeKey}')" class="glow-edge px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold">⏏️ طرد</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function ownerLoginAsUser(key) {
+      const u = allCloudUsers[key];
+      if (!u) return;
+      if (isCurrentUserOwner()) {
+        localStorage.setItem(OWNER_RETURN_KEY, JSON.stringify(currentUser));
+      }
+      currentUser = { name: u.name, email: u.email, avatar: u.avatar || '' };
+      setSessionUser(currentUser);
+      closeOwnerDashboardModal();
+      applyGateVisibility();
+      loadAppData();
+      await syncCloudAppDataOnLogin();
+      updateOwnerVisibility();
+      updateOwnerReturnBanner();
+      showNotice(`تم الدخول لحساب: ${u.email}`, '🔑');
+    }
+
+    async function ownerResetUserPassword(key) {
+      const u = allCloudUsers[key];
+      if (!u || !isSupabaseReady()) return;
+      const newPass = prompt(`أدخل كلمة السر الجديدة للحساب (${u.email}):`);
+      if (!newPass || newPass.length < 4) {
+        if (newPass !== null) showNotice('كلمة السر يجب أن تكون 4 أحرف على الأقل', '⚠️');
+        return;
+      }
+      await sbClient.from('vi_users').update({ password: newPass }).eq('email', key);
+      await pollSupabaseHeartbeat();
+      showNotice('تم تحديث كلمة السر بنجاح', '🔐');
+    }
+
+    async function ownerToggleBanUser(key, banState) {
+      if (!isSupabaseReady()) return;
+      await sbClient.from('vi_users').update({ banned: banState }).eq('email', key);
+      if (banState) await sbClient.from('vi_online').delete().eq('email', key);
+      await pollSupabaseHeartbeat();
+      showNotice(banState ? 'تم حظر الحساب وإخراجه' : 'تم فك الحظر عن الحساب', '🛡️');
+    }
+
+    async function ownerForceLogoutUser(key) {
+      if (!isSupabaseReady()) return;
+      await sbClient.from('vi_users').update({ force_logout_at: Date.now() }).eq('email', key);
+      await sbClient.from('vi_online').delete().eq('email', key);
+      await pollSupabaseHeartbeat();
+      showNotice('تم إرسال أمر تسجيل الخروج للمستخدم', '⏏️');
+    }
+
+    async function ownerDeleteUser(key) {
+      if (!isSupabaseReady()) return;
+      if (!confirm('هل أنت متأكد من حذف هذا الحساب وجميع بياناته نهائياً؟')) return;
+      await Promise.all([
+        sbClient.from('vi_users').delete().eq('email', key),
+        sbClient.from('vi_online').delete().eq('email', key),
+        sbClient.from('vi_user_data').delete().eq('email', key)
+      ]);
+      await pollSupabaseHeartbeat();
+      showNotice('تم حذف الحساب نهائياً', '🗑️');
+    }
+
+    async function sendOwnerBroadcast() {
+      if (!isSupabaseReady()) return;
+      const inp = document.getElementById('ownerBroadcastInput');
+      const text = (inp?.value || '').trim();
+      if (!text) return;
+      await sbClient.from('vi_settings').upsert({ id: 1, broadcast_text: text, broadcast_ts: Date.now() }, { onConflict: 'id' });
+      inp.value = '';
+      showNotice('تم إرسال الإشعار لجميع المتصلين', '📢');
+    }
+
+    async function toggleMaintenanceMode() {
+      if (!isCurrentUserOwner()) return;
+      const nextState = !isMaintenanceMode;
+      isMaintenanceMode = nextState;
+      saveLocalMaintenanceFallback(nextState, maintenanceMessage);
+      if (isSupabaseReady()) {
+        await sbClient.from('vi_settings').upsert({ id: 1, maintenance: nextState }, { onConflict: 'id' });
+      }
+      applyMaintenanceUI();
+      showNotice(
+        nextState
+          ? '🛠️ تم تفعيل وضع الصيانة — توقفت جميع الحسابات فوراً حتى تقوم بإطفائه'
+          : '✅ تم إطفاء وضع الصيانة — عادت جميع الحسابات للعمل',
+        nextState ? '🛠️' : '✅'
+      );
+    }
+
+    async function saveMaintenanceMessage() {
+      if (!isCurrentUserOwner()) return;
+      const inp = document.getElementById('ownerMaintenanceMsgInput');
+      const customMsg = (inp?.value || '').trim() || DEFAULT_MAINT_MSG;
+      maintenanceMessage = customMsg;
+      saveLocalMaintenanceFallback(isMaintenanceMode, maintenanceMessage);
+      if (isSupabaseReady()) {
+        await sbClient.from('vi_settings').upsert({ id: 1, maintenance_message: customMsg }, { onConflict: 'id' });
+      }
+      applyMaintenanceUI();
+      showNotice('تم حفظ رسالة الصيانة', '💾');
+    }
+
+    async function toggleSignupLockMode() {
+      if (!isSupabaseReady()) return;
+      const nextState = !isSignupLocked;
+      isSignupLocked = nextState;
+      await sbClient.from('vi_settings').upsert({ id: 1, signup_locked: nextState }, { onConflict: 'id' });
+      applyMaintenanceUI();
+    }
+
+    async function forceLogoutAllUsers() {
+      if (!isSupabaseReady()) return;
+      if (!confirm('هل تريد تسجيل خروج جميع المتصلين الآن (باستثناء المالك)؟')) return;
+      await sbClient.from('vi_settings').upsert({ id: 1, force_logout_all_at: Date.now() }, { onConflict: 'id' });
+      await pollSupabaseHeartbeat();
+      showNotice('تم إخراج جميع المستخدمين', '⏏️');
+    }
+
+    function drawOwnerActivityChart() {
+      const canvas = document.getElementById('ownerActivityChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        const y = (h / 5) * i;
+        ctx.beginPath();
+        ctx.moveTo(30, y);
+        ctx.lineTo(w - 20, y);
+        ctx.stroke();
+      }
+
+      const total = Object.keys(allCloudUsers).length;
+      const online = Object.keys(onlineCloudUsers).length;
+      const pts = [
+        0,
+        Math.round(total * 0.25),
+        Math.round(total * 0.55),
+        Math.round(total * 0.8),
+        total,
+        Math.max(online, Math.round(total * 0.9))
+      ];
+      const maxVal = Math.max(5, ...pts) + 1;
+
+      const coords = pts.map((val, idx) => ({
+        x: 40 + idx * ((w - 80) / (pts.length - 1)),
+        y: h - 30 - (val / maxVal) * (h - 60)
+      }));
+
+      const grad = ctx.createLinearGradient(0, 20, 0, h - 25);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.35)');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+      ctx.beginPath();
+      ctx.moveTo(coords[0].x, h - 30);
+      coords.forEach(p => ctx.lineTo(p.x, p.y));
+      ctx.lineTo(coords[coords.length - 1].x, h - 30);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      coords.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else {
+          const prev = coords[idx - 1];
+          const midX = (prev.x + p.x) / 2;
+          ctx.bezierCurveTo(midX, prev.y, midX, p.y, p.x, p.y);
+        }
+      });
+      ctx.stroke();
+
+      coords.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fill();
+      });
     }
 
     function startCalmMusic() {
@@ -3538,6 +4452,7 @@
     function persistAppDataSafely() {
       try {
         localStorage.setItem(getUserStorageKey(), JSON.stringify(appData));
+        pushAppDataToCloud();
         return true;
       } catch {
         showNotice(getDict(currentLangCode).storageFullNotice, '⚠️');
@@ -4657,7 +5572,9 @@ ${item.text || ''}`.trim() : (item.text || '');
       }
     });
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
+      initFirebaseCloud();
+      startGlobalMaintenanceListener();
       const savedLang = localStorage.getItem(LANG_STORAGE_KEY) || 'en';
       currentLangCode = getLangMeta(savedLang).code;
       populateWorldLanguageSelect();
@@ -4666,7 +5583,11 @@ ${item.text || ''}`.trim() : (item.text || '');
       currentUser = getSessionUser();
       applyGateVisibility();
       loadAppData();
+      updateOwnerVisibility();
+      updateOwnerReturnBanner();
       if (currentUser && currentUser.email) {
+        await syncCloudAppDataOnLogin();
+        startPresenceTracking();
         triggerPinLockScreen();
       }
     });
